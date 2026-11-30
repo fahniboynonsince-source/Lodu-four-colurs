@@ -1,0 +1,64 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ludo Four Colors</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15152c;color:white;font-family:Arial;text-align:center}
+header{padding:22px;background:#25254a}
+h1{color:#ffd34e}
+.wallet{background:#33335d;padding:14px;margin:18px;border-radius:15px}
+button{border:0;border-radius:12px;padding:13px 20px;margin:7px;font-size:16px;font-weight:bold;cursor:pointer}
+.play{background:#20c978;color:white}
+.coin{background:#ffcf42;color:#222}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:340px;margin:25px auto}
+.cell{aspect-ratio:1;background:#eee;border-radius:7px;display:grid;place-items:center;color:#222;font-size:22px}
+.red{background:#e83d4d}.green{background:#27bb76}.blue{background:#3987ec}.yellow{background:#f4c832}
+footer{padding:15px;color:#aaa}
+</style>
+</head>
+<body>
+<header>
+<h1>🎲 LUDO FOUR COLORS</h1>
+<p>Play • Friends • Win</p>
+</header>
+<div class="wallet">
+<h2>🪙 Demo Wallet</h2>
+<h2 id="coins">1000 Coins</h2>
+<button class="coin" onclick="addCoins()">+ Get Demo Coins</button>
+</div>
+<h2>Choose Your Game</h2>
+<button class="play" onclick="startGame()">PLAY NOW</button>
+<div class="board">
+<div class="cell red">🔴</div>
+<div class="cell">🎲</div>
+<div class="cell green">🟢</div>
+<div class="cell">⭐</div>
+<div class="cell">🏠</div>
+<div class="cell">⭐</div>
+<div class="cell blue">🔵</div>
+<div class="cell">🎲</div>
+<div class="cell yellow">🟡</div>
+</div>
+<h2 id="status">Welcome Player!</h2>
+<button onclick="rollDice()">🎲 Roll Dice</button>
+<footer>Demo Version • Ludo Four Colors</footer>
+<script>
+let balance=1000;
+function addCoins(){
+balance+=100;
+document.getElementById('coins').innerText=balance+' Coins';
+}
+function startGame(){
+document.getElementById('status').innerText='Game Ready! Roll the Dice';
+}
+function rollDice(){
+let n=Math.floor(Math.random()*6)+1;
+document.getElementById('status').innerText='You rolled '+n;
+}
+</script>
+</body>
+</html>
