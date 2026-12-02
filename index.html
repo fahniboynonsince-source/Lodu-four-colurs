@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#111426">
-<title>Ludo Four Colors</title>
+<title>Ludo Four Colors — Start Points Adjusted</title>
 <style>
 :root{--bg:#111426;--panel:#25294b;--gold:#ffd43b;--muted:#aeb4ce}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:system-ui,Arial,sans-serif;text-align:center}
@@ -36,7 +36,7 @@ const svg=document.getElementById('board');
 const colors=['#ed4054','#22bd79','#f5ca35','#3987ed'];
 const names=['Red','Green','Yellow','Blue'];
 // Keep all four original start squares; reverse only the outer-track travel direction.
-const starts=[0,13,26,39];
+const starts=[44,5,18,31]; // Shift each colour start back 8 squares along the current travel direction.
 // Exactly 52 outer-track squares, reversed direction, anchored at Red start [6,1].
 const path=[
  [6,1],
@@ -186,5 +186,7 @@ function rollDice(){
 }
 function reset(){players=Array.from({length:4},()=>[-1,-1,-1,-1]);turn=0;rolled=null;finished=false;sixStreak=0;document.getElementById('dice').textContent='⚀';drawBoard();update();say('Red: roll the dice to start.');}
 document.getElementById('roll').addEventListener('click',rollDice);document.getElementById('reset').addEventListener('click',reset);reset();
+// Build marker: confirms the 8-square start-point adjustment is deployed.
+document.getElementById("message").setAttribute("data-build","start-minus-8");
 </script>
 </body></html>
