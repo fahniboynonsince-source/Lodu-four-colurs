@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111426">
+<title>Ludo Four Colors</title>
+<style>
+:root{--bg:#111426;--panel:#30345e;--gold:#ffd43b;--muted:#aeb4ce}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:system-ui,Arial,sans-serif;text-align:center}
+header{padding:18px 10px;background:#25294b}h1{margin:0;color:var(--gold);font-size:clamp(23px,6vw,34px)}header p{margin:7px 0 0}
+main{max-width:680px;margin:auto;padding:14px}.panel{background:var(--panel);border-radius:18px;padding:14px;margin:12px 0}
+.status{font-size:19px;font-weight:800}.sub{color:var(--muted);font-size:13px;margin-top:5px;line-height:1.4}
+#board{width:100%;height:auto;display:block;touch-action:manipulation;background:#f5f5f5;border-radius:12px}
+.controls{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:12px 0}
+button{border:0;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:800;background:var(--gold);color:#222;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}#roll{background:#20c978;color:#fff;min-width:130px}
+#dice{font-size:30px;min-width:62px;background:#fff;color:#222;border-radius:12px;padding:7px}
+#message{min-height:28px;font-weight:700;padding:4px 0}.legend{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}footer{color:var(--muted);font-size:12px;padding:10px}
+.token{cursor:default}.token.selectable{cursor:pointer;filter:drop-shadow(0 0 3px #222)}
+@media(max-width:420px){main{padding:10px}.controls{gap:7px}button{padding:12px 14px;font-size:14px}}
+</style>
+</head>
+<body>
+<header><h1>🎲 LUDO FOUR COLORS</h1><p>4 players · Play on one phone</p></header>
+<main>
+ <div class="panel"><div class="status" id="turn">Red player's turn</div><div class="sub">Roll a 6 to bring a token out. Move by the exact number. Reach the center with all 4 tokens to win.</div></div>
+ <svg id="board" viewBox="0 0 600 600" role="img" aria-label="Four player Ludo board"></svg>
+ <div class="controls"><div id="dice" aria-label="Dice result">⚀</div><button id="roll">ROLL DICE</button><button id="reset">NEW GAME</button></div>
+ <div id="message" aria-live="polite">Red: roll the dice to start.</div>
+ <div class="panel legend"><span><i class="dot" style="background:#ed4054"></i>Red</span><span><i class="dot" style="background:#22bd79"></i>Green</span><span><i class="dot" style="background:#f5ca35"></i>Yellow</span><span><i class="dot" style="background:#3987ed"></i>Blue</span></div>
+ <footer>Local game · 4 players on one phone</footer>
+</main>
+<script>
+'use strict';
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('board');
+const colors=['#ed4054','#22bd79','#f5ca35','#3987ed'];
+const names=['Red','Green','Yellow','Blue'];
+// Each player's entry square on the 52-square outer track.
+// Entry squares must match the four home-lane directions: Red, Green, Yellow, Blue.
+const starts=[0,39,26,13];
+// Exactly 52 shared-track squares, in clockwise order.
+const path=[
+ [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+ [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+ [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+ [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+];
+// Six private home-lane squares for Red, Green, Yellow, Blue.
+const lanes=[
+ [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+ [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+ [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+ [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]]
+];
+const homes=[
+ [[2,2],[4,2],[2,4],[4,4]],
+ [[10,2],[12,2],[10,4],[12,4]],
+ [[10,10],[12,10],[10,12],[12,12]],
+ [[2,10],[4,10],[2,12],[4,12]]
+];
+// Four entry squares and four additional star squares are safe from capture.
+const safe=[0,8,13,21,26,34,39,47];
+const HOME_ENTRY=52, FINISH=58;
+let players,turn=0,rolled=null,finished=false;
+function el(tag,attrs={},parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.appendChild(n);return n;}
+function cell(x,y,fill,stroke='#777'){el('rect',{x:x*40+1,y:y*40+1,width:38,height:38,rx:4,fill,stroke,'stroke-width':1.2});}
+function drawBoard(){
+ svg.innerHTML='';el('rect',{x:0,y:0,width:600,height:600,rx:18,fill:'#f5f5f5'});
+ const zones=[['#ed4054',0,0],['#22bd79',360,0],['#3987ed',0,360],['#f5ca35',360,360]];
+ zones.forEach(([c,x,y])=>{el('rect',{x,y,width:240,height:240,rx:15,fill:c});el('rect',{x:x+35,y:y+35,width:170,height:170,rx:12,fill:'#fff',stroke:c,'stroke-width':5});});
+ // Shared track: highlight each player's actual starting square.
+ path.forEach(([x,y],i)=>{const owner=starts.indexOf(i);const fill=owner>=0?colors[owner]:(safe.includes(i)?'#fff0b3':'#fff');cell(x,y,fill);if(safe.includes(i))el('text',{x:x*40+20,y:y*40+27,'text-anchor':'middle','font-size':19,fill:'#9b824c'}).textContent='★';});
+ lanes.forEach((lane,p)=>lane.forEach(([x,y])=>cell(x,y,['#ffc4cc','#baf0d7','#fff0a8','#c7ddff'][p],'#8a8a8a')));
+ // Four-colour centre triangles.
+ el('polygon',{points:'240,240 360,240 300,300',fill:'#22bd79'});
+ el('polygon',{points:'360,240 360,360 300,300',fill:'#f5ca35'});
+ el('polygon',{points:'360,360 240,360 300,300',fill:'#3987ed'});
+ el('polygon',{points:'240,360 240,240 300,300',fill:'#ed4054'});
+ el('circle',{cx:300,cy:300,r:20,fill:'#fff',stroke:'#555','stroke-width':2});
+ names.forEach((name,p)=>{const pos=[[120,20],[480,20],[480,580],[120,580]][p];el('text',{x:pos[0],y:pos[1],fill:'#fff','font-size':16,'font-weight':800,'text-anchor':'middle'}).textContent=name;});
+ drawTokens();
+}
+function absoluteIndex(p,step){return (starts[p]+step)%52;}
+function tokenGridPosition(p,step,t){
+ if(step===-1)return homes[p][t];
+ if(step<HOME_ENTRY)return path[absoluteIndex(p,step)];
+ if(step<FINISH)return lanes[p][step-HOME_ENTRY];
+ return [7,7];
+}
+function validMoves(p){
+ if(rolled===null||p!==turn||finished)return [];
+ return players[p].map((step,i)=>{
+  if(step===FINISH)return -1;
+  if(step===-1)return rolled===6?i:-1;
+  return step+rolled<=FINISH?i:-1;
+ }).filter(i=>i!==-1);
+}
+function drawTokens(){
+ const old=svg.querySelector('#tokens');if(old)old.remove();
+ const group=el('g',{id:'tokens'});
+ players.forEach((arr,p)=>arr.forEach((step,t)=>{
+  const [gx,gy]=tokenGridPosition(p,step,t);let cx=gx*40+20,cy=gy*40+20;
+  // Keep same-colour tokens visibly separate when sharing a square.
+  const same=arr.slice(0,t).filter(s=>s===step).length;
+  if(step!==-1&&step!==FINISH){const offsets=[[0,0],[-7,-7],[7,7],[-7,7]];cx+=offsets[same][0];cy+=offsets[same][1];}
+  const selectable=p===turn&&validMoves(p).includes(t);
+  const token=el('g',{class:selectable?'token selectable':'token','data-player':p,'data-token':t},group);
+  if(selectable)el('circle',{cx,cy,r:19,fill:'none',stroke:'#111','stroke-width':3},token);
+  el('circle',{cx,cy:cy+2,r:14,fill:'#0003'},token);
+  el('circle',{cx,cy,r:13,fill:colors[p],stroke:'#202020','stroke-width':2.2},token);
+  el('circle',{cx:cx-4,cy:cy-4,r:3.2,fill:'#fff',opacity:.85},token);
+  if(selectable){token.style.cursor='pointer';token.addEventListener('click',()=>moveToken(p,t));}
+ }));
+}
+function say(s){document.getElementById('message').textContent=s;}
+function update(){
+ document.getElementById('turn').textContent=finished?names[turn]+' wins!':names[turn]+" player's turn";
+ document.getElementById('roll').disabled=rolled!==null||finished;
+ drawTokens();
+}
+function nextTurn(extra=false){rolled=null;if(!extra)turn=(turn+1)%4;update();say(names[turn]+(extra?' gets another turn. Roll again.':': roll the dice.'));}
+function moveToken(p,t){
+ if(p!==turn||rolled===null||!validMoves(p).includes(t))return;
+ const dice=rolled,old=players[p][t];
+ players[p][t]=old===-1?0:old+dice;
+ const newStep=players[p][t];
+ let captured=false;
+ // Captures are possible only on the 52 shared squares and never on safe squares.
+ if(newStep>=0&&newStep<HOME_ENTRY){
+  const landing=absoluteIndex(p,newStep);
+  if(!safe.includes(landing)){
+   players.forEach((arr,op)=>{if(op===p)return;arr.forEach((otherStep,ot)=>{
+    if(otherStep>=0&&otherStep<HOME_ENTRY&&absoluteIndex(op,otherStep)===landing){players[op][ot]=-1;captured=true;}
+   });});
+  }
+ }
+ const reachedFinish=newStep===FINISH;
+ if(players[p].every(step=>step===FINISH))finished=true;
+ rolled=null;
+ if(finished){update();say('🏆 '+names[p]+' wins! All four tokens reached the centre.');return;}
+ const extra=dice===6||captured||reachedFinish;
+ update();
+ if(captured)say(names[p]+' captured an opponent! '+(extra?'Roll again.':''));
+ else if(reachedFinish)say(names[p]+' brought a token home! Roll again.');
+ else if(dice===6)say(names[p]+' rolled a 6. Roll again.');
+ else say(names[p]+' moved. '+names[(p+1)%4]+"'s turn.");
+ if(!extra){turn=(turn+1)%4;update();}
+}
+function rollDice(){
+ if(rolled!==null||finished)return;
+ rolled=1+Math.floor(Math.random()*6);
+ document.getElementById('dice').textContent=['','⚀','⚁','⚂','⚃','⚄','⚅'][rolled];
+ const moves=validMoves(turn);
+ if(moves.length===0){const n=rolled;rolled=null;update();say(names[turn]+' rolled '+n+'. No legal move; turn passes.');turn=(turn+1)%4;update();return;}
+ update();say(names[turn]+' rolled '+rolled+'. Tap one of the outlined tokens.');
+}
+function reset(){players=Array.from({length:4},()=>[-1,-1,-1,-1]);turn=0;rolled=null;finished=false;document.getElementById('dice').textContent='⚀';drawBoard();update();say('Red: roll the dice to start.');}
+document.getElementById('roll').addEventListener('click',rollDice);
+document.getElementById('reset').addEventListener('click',reset);
+reset();
+</script>
+</body>
+</html>
