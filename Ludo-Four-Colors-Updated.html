@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#21170f">
+<title>Classic Premium Ludo</title>
+<style>
+:root{--wood:#3b2417;--gold:#d8b779;--cream:#f7efdE;--red:#d94b45;--green:#27875a;--blue:#3976c9;--yellow:#e2b43f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#65452c,#1e140f 72%);color:#fff7e9;font-family:Georgia,"Times New Roman",serif;min-height:100vh}
+header{text-align:center;padding:18px 12px 10px}h1{margin:0;color:#f4d99e;font-size:clamp(25px,5vw,38px);letter-spacing:2px;text-shadow:0 2px 8px #000}header p{margin:6px 0 0;color:#d8c5a5;font:13px system-ui}
+main{max-width:1000px;margin:auto;padding:10px 12px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);gap:14px;align-items:start}
+.board-wrap{background:linear-gradient(145deg,#e7c990,#8d5b32);padding:10px;border:5px solid #5a351e;border-radius:22px;box-shadow:0 14px 32px #0009,inset 0 0 0 2px #f5dba7}
+svg{display:block;width:100%;height:auto;border-radius:10px;background:#f8f0df;touch-action:manipulation}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.player{border:2px solid #b99761;border-radius:15px;padding:10px;background:linear-gradient(145deg,#49301e,#2b1b13);box-shadow:0 6px 15px #0006;min-width:0}
+.player.active{outline:3px solid #f4d99e;box-shadow:0 0 18px #f4d99e66}
+.player h2{font: bold 14px system-ui;margin:0 0 7px;display:flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff8}
+.player input{width:100%;min-width:0;border:1px solid #b99761;border-radius:7px;background:#fff8e9;color:#2c1b10;padding:6px;font:13px system-ui;margin-bottom:8px}
+.dice-row{display:flex;align-items:center;gap:8px}
+.die{width:48px;height:48px;flex:0 0 48px;border:0;border-radius:11px;background:linear-gradient(145deg,#fff,#e7d7b9);color:#28190f;font: bold 27px Georgia;box-shadow:0 4px 0 #9c7950,0 6px 10px #0006;cursor:pointer}
+.die:active{transform:translateY(3px);box-shadow:0 1px 0 #9c7950}
+.die:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5)}
+.die-note{font:11px/1.35 system-ui;color:#d8c5a5}
+.token-count{font:12px system-ui;color:#f4d99e;margin-top:7px}
+.info{grid-column:1/-1;background:#2b1b13;border:1px solid #9b7749;border-radius:13px;padding:12px;font:13px/1.5 system-ui;color:#f5e6c8}
+.info strong{color:#f4d99e}
+.actions{display:flex;gap:8px;grid-column:1/-1}
+.actions button{flex:1;border:1px solid #d8b779;background:linear-gradient(#795333,#4a2e1b);color:#fff3d8;border-radius:10px;padding:10px;font:13px system-ui;cursor:pointer}
+.rules{grid-column:1/-1;color:#cbb99e;font:11px/1.5 system-ui;text-align:center}
+@media(max-width:760px){main{grid-template-columns:1fr}.side{order:2}.board-wrap{order:1}.info,.actions,.rules{order:3}.player{padding:8px}.die{width:44px;height:44px;flex-basis:44px}}
+</style>
+</head>
+<body>
+<header><h1>♛ CLASSIC LUDO ♛</h1><p>Four players · Four separate dice · Classic rules</p></header>
+<main>
+ <section class="board-wrap"><svg id="board" viewBox="0 0 600 600" aria-label="Ludo board"></svg></section>
+ <section class="side" id="players"></section>
+ <section class="info" id="status"><strong>Welcome!</strong> Red starts. Tap the Red player's own dice to roll.</section>
+ <section class="actions"><button id="new">New Game</button><button id="help">How to play</button></section>
+ <div class="rules">Roll a 6 to bring a token out · Move by the exact dice number · Capture opponents · Reach the centre with all four tokens to win</div>
+</main>
+<script>
+const colors=[
+ {id:'red',name:'Red',hex:'#d94b45',light:'#f8d9d4',start:0,lane:[[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],yard:[[2.2,2.2],[4.0,2.2],[2.2,4.0],[4.0,4.0]]},
+ {id:'green',name:'Green',hex:'#27875a',light:'#d8eddf',start:13,lane:[[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],yard:[[10.9,2.2],[12.7,2.2],[10.9,4.0],[12.7,4.0]]},
+ {id:'blue',name:'Blue',hex:'#3976c9',light:'#dce8fa',start:26,lane:[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],yard:[[10.9,10.9],[12.7,10.9],[10.9,12.7],[12.7,12.7]]},
+ {id:'yellow',name:'Yellow',hex:'#d5a52e',light:'#f8edc9',start:39,lane:[[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],yard:[[2.2,10.9],[4.0,10.9],[2.2,12.7],[4.0,12.7]]}
+];
+const path=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
+const safe=[0,8,13,21,26,34,39,47];
+let state, rolling=false, rollTimer=null, passTimer=null;
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs={},parent=document.getElementById('board')){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.appendChild(n);return n}
+function cell(x,y,fill,stroke='#d6c7aa'){el('rect',{x:x*40+1,y:y*40+1,width:38,height:38,rx:4,fill,stroke,'stroke-width':1.4})}
+function drawBoard(){
+ const s=document.getElementById('board');s.innerHTML='';
+ el('rect',{x:3,y:3,width:594,height:594,rx:18,fill:'#f8f0df',stroke:'#6d482b','stroke-width':6});
+ const homes=[{x:0,y:0,c:colors[0]},{x:9,y:0,c:colors[1]},{x:9,y:9,c:colors[2]},{x:0,y:9,c:colors[3]}];
+ homes.forEach(h=>{el('rect',{x:h.x*40+5,y:h.y*40+5,width:230,height:230,rx:22,fill:h.c.hex,stroke:'#6b4b2d','stroke-width':3});el('rect',{x:h.x*40+28,y:h.y*40+28,width:184,height:184,rx:18,fill:h.c.light,stroke:'#fff4dc','stroke-width':3});el('text',{x:h.x*40+120,y:h.y*40+22,'text-anchor':'middle','font-size':13,'font-weight':'bold',fill:'#fff4dc'}).textContent=h.c.name.toUpperCase();h.c.yard.forEach(([gx,gy])=>{el('circle',{cx:gx*40,cy:gy*40,r:24,fill:'#fffaf0',stroke:h.c.hex,'stroke-width':4});el('circle',{cx:gx*40,cy:gy*40,r:17,fill:'#e8dcc4',stroke:'#b99b70','stroke-width':1.5})})});
+ path.forEach(([x,y],i)=>{let c='#fffaf0';if(i===0)c=colors[0].light;if(i===13)c=colors[1].light;if(i===26)c=colors[2].light;if(i===39)c=colors[3].light;cell(x,y,c);if(safe.includes(i))el('text',{x:x*40+20,y:y*40+27,'text-anchor':'middle','font-size':21,fill:'#a48a63'}).textContent='✦'});
+ colors.forEach(c=>c.lane.forEach(([x,y],i)=>cell(x,y,i===5?c.hex:c.light,'#bda47b')));
+ colors.forEach(c=>{const [x,y]=path[c.start];el('circle',{cx:x*40+20,cy:y*40+20,r:11,fill:c.hex,stroke:'#fff','stroke-width':2})});
+ el('polygon',{points:'240,240 360,240 300,300',fill:colors[0].hex,stroke:'#fff','stroke-width':2});el('polygon',{points:'360,240 360,360 300,300',fill:colors[1].hex,stroke:'#fff','stroke-width':2});el('polygon',{points:'360,360 240,360 300,300',fill:colors[2].hex,stroke:'#fff','stroke-width':2});el('polygon',{points:'240,360 240,240 300,300',fill:colors[3].hex,stroke:'#fff','stroke-width':2});el('circle',{cx:300,cy:300,r:16,fill:'#f8f0df',stroke:'#8a6743','stroke-width':3});
+}
+function makePlayers(){
+ const root=document.getElementById('players');root.innerHTML='';
+ colors.forEach((c,i)=>{const p=document.createElement('div');p.className='player';p.id='panel-'+c.id;p.innerHTML=`<h2><span class="dot" style="background:${c.hex}"></span><span>${i+1} · ${c.name.toUpperCase()}</span></h2><input id="name-${c.id}" maxlength="14" value="${c.name} Player" aria-label="${c.name} player name"><div class="dice-row"><button class="die" id="die-${c.id}" aria-label="Roll ${c.name} dice">⚄</button><div class="die-note">Tap your<br>own dice</div></div><div class="token-count" id="count-${c.id}">4 tokens at home</div>`;root.appendChild(p);p.querySelector('button').addEventListener('click',()=>roll(i));p.querySelector('input').addEventListener('input',e=>{state.names[i]=e.target.value.trim()||c.name+' Player';renderStatus()})});
+}
+function newState(){return {turn:0,values:[null,null,null,null],rolled:false,names:colors.map(c=>c.name+' Player'),tokens:colors.map(()=>[-1,-1,-1,-1]),finished:[0,0,0,0],sixes:0,pending:false,over:false}}
+function coordFor(pi,progress){const c=colors[pi];if(progress<0)return null;if(progress>=52&&progress<=57)return c.lane[progress-52];return path[(c.start+progress)%52]}
+function tokenPos(pi,ti){const p=state.tokens[pi][ti],c=colors[pi];if(p<0)return c.yard[ti].map(v=>v*40);const [x,y]=coordFor(pi,p);return [x*40+20,y*40+20]}
+function validMoves(pi){if(!state.rolled||pi!==state.turn)return [];const n=state.values[pi],out=[];state.tokens[pi].forEach((p,i)=>{if(p===-1&&n===6)out.push(i);else if(p>=0&&p<57&&p+n<=57)out.push(i)});return out}
+function renderTokens(){
+ document.querySelectorAll('.token-layer').forEach(n=>n.remove());const s=document.getElementById('board'),layer=el('g',{'class':'token-layer'},s);
+ const positions=new Map();colors.forEach((c,pi)=>state.tokens[pi].forEach((p,ti)=>{const [x,y]=tokenPos(pi,ti),key=`${x.toFixed(1)},${y.toFixed(1)}`;if(!positions.has(key))positions.set(key,[]);positions.get(key).push({pi,ti,x,y})}));
+ positions.forEach(group=>group.forEach((t,index)=>{const valid=t.pi===state.turn&&validMoves(t.pi).includes(t.ti),angle=group.length>1?(2*Math.PI*index/group.length-Math.PI/2):0,offset=group.length>1?9:0,x=t.x+Math.cos(angle)*offset,y=t.y+Math.sin(angle)*offset,g=el('g',{cursor:valid?'pointer':'default'},layer);if(valid)el('circle',{cx:x,cy:y,r:18,fill:'none',stroke:'#b58b3e','stroke-width':4},g);el('circle',{cx:x,cy:y+2,r:14,fill:'#0003'},g);el('circle',{cx:x,cy:y-1,r:13,fill:colors[t.pi].hex,stroke:'#fff4dc','stroke-width':2.5},g);el('circle',{cx:x-4,cy:y-5,r:3.5,fill:'#ffffff88'},g);el('text',{x,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':'bold',fill:'#fff'},g).textContent=String(t.ti+1);g.addEventListener('click',()=>moveToken(t.pi,t.ti))}));
+ colors.forEach((c,i)=>{const count=state.tokens[i].filter(x=>x===-1).length;document.getElementById('count-'+c.id).textContent=`${count} at home · ${state.finished[i]} finished`});
+}
+function renderStatus(message){colors.forEach((c,i)=>{const panel=document.getElementById('panel-'+c.id);if(!panel)return;panel.classList.toggle('active',i===state.turn);const b=document.getElementById('die-'+c.id);b.textContent=state.values[i]??'⚄';b.disabled=state.over||state.pending||rolling||i!==state.turn||state.rolled});const who=state.names[state.turn];document.getElementById('status').innerHTML=message||`<strong>${who}'s turn.</strong> Tap only the ${colors[state.turn].name} player's dice. ${state.rolled?'Choose a glowing valid token.':'Roll the dice to begin your move.'}`}
+function roll(pi){if(state.over||state.pending||pi!==state.turn||state.rolled||rolling)return;rolling=true;renderStatus(`<strong>${state.names[pi]} is rolling...</strong>`);const b=document.getElementById('die-'+colors[pi].id);let count=0;rollTimer=setInterval(()=>{b.textContent=1+Math.floor(Math.random()*6);if(++count>=9){clearInterval(rollTimer);rollTimer=null;rolling=false;const n=1+Math.floor(Math.random()*6);state.values[pi]=n;state.rolled=true;if(n===6){state.sixes++;if(state.sixes===3){state.values[pi]=null;state.rolled=false;state.sixes=0;state.pending=true;renderTokens();renderStatus(`<strong>${state.names[pi]} rolled three sixes.</strong> Turn passes without moving a token.`);passTimer=setTimeout(nextTurn,1100);return}}else state.sixes=0;const moves=validMoves(pi);if(!moves.length){state.rolled=false;state.values[pi]=null;state.pending=true;renderTokens();renderStatus(`<strong>${state.names[pi]} rolled ${n}.</strong> No legal move. Turn passes.`);passTimer=setTimeout(nextTurn,1100)}else{renderStatus(`<strong>${state.names[pi]} rolled ${n}.</strong> ${n===6?'A six! Bring a token out or move one.':'Choose one of the glowing tokens.'}`);renderTokens()}}},75)}
+function moveToken(pi,ti){if(pi!==state.turn||!state.rolled||!validMoves(pi).includes(ti))return;const n=state.values[pi],before=state.tokens[pi][ti];if(before===-1)state.tokens[pi][ti]=0;else state.tokens[pi][ti]+=n;const now=state.tokens[pi][ti];let captured=false,finishedNow=false;if(now>=0&&now<52){const abs=(colors[pi].start+now)%52;if(!safe.includes(abs)){colors.forEach((c,op)=>{if(op===pi)return;state.tokens[op].forEach((v,j)=>{if(v>=0&&v<52&&(c.start+v)%52===abs){state.tokens[op][j]=-1;captured=true}})})}}if(now===57){state.finished[pi]++;finishedNow=true}state.rolled=false;state.values[pi]=null;if(state.finished[pi]===4){state.over=true;renderTokens();renderStatus(`<strong>🏆 ${state.names[pi]} WINS!</strong> All four tokens reached the centre!`);return}renderTokens();if(n===6||captured||finishedNow){let reason=n===6?'You rolled a 6':captured?'You captured an opponent': 'A token reached home';renderStatus(`<strong>${state.names[pi]} moved.</strong> ${reason} — roll again.`)}else{state.sixes=0;nextTurn()}}
+function nextTurn(){if(state.over)return;state.pending=false;state.rolled=false;state.values[state.turn]=null;state.turn=(state.turn+1)%4;renderTokens();renderStatus()}
+function reset(){if(rollTimer){clearInterval(rollTimer);rollTimer=null}if(passTimer){clearTimeout(passTimer);passTimer=null}rolling=false;state=newState();drawBoard();makePlayers();renderTokens();renderStatus()}
+document.getElementById('new').addEventListener('click',reset);
+document.getElementById('help').addEventListener('click',()=>alert('Each player has a separate dice button. Only the active player can roll. Roll a 6 to bring a token out. Select a glowing token to move it. Safe squares protect tokens. Capture an opponent, roll a 6, or reach home to earn another turn. Three consecutive sixes lose the turn. Exact roll is needed to finish. First player to bring all four tokens home wins.'));
+reset();
+
+</script>
+</body></html>
