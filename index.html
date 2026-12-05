@@ -27,7 +27,7 @@ button:disabled{opacity:.45}#roll{background:#20c978;color:#fff;min-width:130px}
  <div class="controls"><div id="dice">⚀</div><button id="roll">ROLL DICE</button><button id="reset">NEW GAME</button></div>
  <div id="message">Red: roll the dice to start.</div>
  <div class="panel legend"><span><i class="dot" style="background:#ed4054"></i>Red</span><span><i class="dot" style="background:#22bd79"></i>Green</span><span><i class="dot" style="background:#f5ca35"></i>Yellow</span><span><i class="dot" style="background:#3987ed"></i>Blue</span></div>
- <footer>Local game · 4 players on one phone · Build 03 Dec 2026 v4 — start/safe -1, home lanes remapped</footer>
+ <footer>Local game · 4 players on one phone · Build 03 Dec 2026 v5 — visible one-by-one token movement</footer>
 </main>
 <script>
 'use strict';
@@ -109,7 +109,8 @@ const safe=[51,4,12,17,25,30,38,43]; // Every safe square moved back by one alon
 const laneForPlayer=[3,0,1,2]; // Red->Blue lane, Green->Red, Yellow->Green, Blue->Yellow.
 const laneColorByPosition=[1,2,3,0]; // Top=Green, Right=Yellow, Bottom=Blue, Left=Red.
 const LANE_START=52, FINISH=57;
-let players,turn=0,rolled=null,finished=false,sixStreak=0;
+let players,turn=0,rolled=null,finished=false,sixStreak=0,animating=false;
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function el(tag,attrs={},parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.appendChild(n);return n;}
 function cell(x,y,fill,stroke='#777'){el('rect',{x:x*40+1,y:y*40+1,width:38,height:38,rx:4,fill,stroke,'stroke-width':1.2});}
 function drawBoard(){
@@ -159,22 +160,68 @@ function drawTokens(){
  }));
 }
 function say(s){document.getElementById('message').textContent=s;}
-function update(){document.getElementById('turn').textContent=finished?names[turn]+' wins!':names[turn]+" player's turn";document.getElementById('roll').disabled=rolled!==null||finished;drawTokens();}
+function update(){document.getElementById('turn').textContent=finished?names[turn]+' wins!':names[turn]+" player's turn";document.getElementById('roll').disabled=rolled!==null||finished||animating;document.getElementById('reset').disabled=animating;drawTokens();}
 function nextTurn(extra=false){rolled=null;if(!extra){turn=(turn+1)%4;sixStreak=0;}update();say(names[turn]+(extra?' gets another turn. Roll again.':': roll the dice.'));}
-function moveToken(p,t){
- if(p!==turn||rolled===null||!validMoves(p).includes(t))return;
- const dice=rolled,old=players[p][t];players[p][t]=old===-1?0:old+dice;const newStep=players[p][t];
+async function moveToken(p,t){
+ if(animating||p!==turn||rolled===null||!validMoves(p).includes(t))return;
+ const dice=rolled,old=players[p][t];
+ rolled=null;
+ animating=true;
+ update();
+
+ // A token leaving the yard on a six is placed on its start square.
+ // Tokens already on the track visibly advance one square per die pip.
+ if(old===-1){
+  players[p][t]=0;
+  drawTokens();
+  say(names[p]+' token entered its start square.');
+  await pause(350);
+ }else{
+  for(let count=1;count<=dice;count++){
+   players[p][t]=old+count;
+   drawTokens();
+   say(names[p]+' moving: '+count+' of '+dice+' steps.');
+   await pause(260);
+  }
+ }
+
+ const newStep=players[p][t];
  let captured=false;
- if(newStep>=0&&newStep<LANE_START){const landing=absoluteIndex(p,newStep);if(!safe.includes(landing)){
-  players.forEach((arr,op)=>{if(op===p)return;arr.forEach((otherStep,ot)=>{if(otherStep>=0&&otherStep<LANE_START&&absoluteIndex(op,otherStep)===landing){players[op][ot]=-1;captured=true;}});});
- }}
- const reachedFinish=newStep===FINISH;if(players[p].every(step=>step===FINISH))finished=true;rolled=null;
- if(finished){update();say('🏆 '+names[p]+' wins! All four tokens reached the centre.');return;}
- const extra=dice===6||captured||reachedFinish;update();
+ if(newStep>=0&&newStep<LANE_START){
+  const landing=absoluteIndex(p,newStep);
+  if(!safe.includes(landing)){
+   players.forEach((arr,op)=>{
+    if(op===p)return;
+    arr.forEach((otherStep,ot)=>{
+     if(otherStep>=0&&otherStep<LANE_START&&absoluteIndex(op,otherStep)===landing){
+      players[op][ot]=-1;
+      captured=true;
+     }
+    });
+   });
+  }
+ }
+ const reachedFinish=newStep===FINISH;
+ if(players[p].every(step=>step===FINISH))finished=true;
+ animating=false;
+
+ if(finished){
+  update();
+  say('🏆 '+names[p]+' wins! All four tokens reached the centre.');
+  return;
+ }
+
+ const extra=dice===6||captured||reachedFinish;
+ update();
  if(captured)say(names[p]+' captured an opponent! '+(extra?'Roll again.':''));
  else if(reachedFinish)say(names[p]+' reached the centre! Roll again.');
  else if(dice===6)say(names[p]+' rolled a 6. Roll again.');
- if(!extra){turn=(turn+1)%4;sixStreak=0;update();}
+ else say(names[p]+' moved '+dice+' steps.');
+ if(!extra){
+  turn=(turn+1)%4;
+  sixStreak=0;
+  update();
+ }
 }
 function rollDice(){
  if(rolled!==null||finished)return;
@@ -186,9 +233,9 @@ function rollDice(){
  if(moves.length===0){rolled=null;update();say(names[turn]+' rolled '+n+'. No legal move; turn passes.');turn=(turn+1)%4;sixStreak=0;update();return;}
  update();say(names[turn]+' rolled '+n+'. Tap one of the outlined tokens.');
 }
-function reset(){players=Array.from({length:4},()=>[-1,-1,-1,-1]);turn=0;rolled=null;finished=false;sixStreak=0;document.getElementById('dice').textContent='⚀';drawBoard();update();say('Red: roll the dice to start.');}
+function reset(){players=Array.from({length:4},()=>[-1,-1,-1,-1]);turn=0;rolled=null;finished=false;sixStreak=0;animating=false;document.getElementById('dice').textContent='⚀';drawBoard();update();say('Red: roll the dice to start.');}
 document.getElementById('roll').addEventListener('click',rollDice);document.getElementById('reset').addEventListener('click',reset);reset();
 // Build marker: confirms latest start/safe/home-lane update.
-document.getElementById("message").setAttribute("data-build","start-safe-minus-1-home-lanes-remapped");
+document.getElementById("message").setAttribute("data-build","step-by-step-movement-v5");
 </script>
 </body></html>
